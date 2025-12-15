@@ -1,0 +1,76 @@
+### Crear usuario 
+POST http://localhost:8080/api/user
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiIsIlJPTEVfQURNSU5JU1RSQURPUiJdLCJpYXQiOjE3NjUyNjExMjMsImV4cCI6MTc2NTI2NDcyM30.DkduzMJs2yC7m_wMhz5FOBgMp1vb-WiiUZWsu_xceFk
+
+{
+    "nombre": "jampier",
+    "apellidoPaterno": "Estrada",
+    "apellidoMaterno": "Mendoza",
+    "username": "jampier",
+    "password": "jampier",
+    "estado": true,
+    "creadoPorId": 1
+}
+
+
+
+###  Actualizar Usuario 
+PUT http://localhost:8080/api/user/3
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiIsIlJPTEVfQURNSU5JU1RSQURPUiJdLCJpYXQiOjE3NjUyNjExMjMsImV4cCI6MTc2NTI2NDcyM30.DkduzMJs2yC7m_wMhz5FOBgMp1vb-WiiUZWsu_xceFk
+
+
+{
+    "nombre": "Jander Actualizado",
+    "apellidoPaterno": "Ramirez",
+    "apellidoMaterno": "Campos",
+    "username": "jander_update",
+    "password": "nuevaPassword123",
+    "estado": true,
+    "roleId": 2
+}
+
+
+### 4. Obtener un Usuario por ID
+GET http://localhost:8080/api/user/142
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU3MjkxMzYsImV4cCI6MTc2NTczMjczNn0.qmBtIhq8VwKV916Kqb7HIo1dfweKfrS08teAv9nkYwM
+
+
+
+### 5. Eliminar  Usuario
+DELETE http://localhost:8080/api/user/142
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU3MjkxMzYsImV4cCI6MTc2NTczMjczNn0.qmBtIhq8VwKV916Kqb7HIo1dfweKfrS08teAv9nkYwM
+
+
+
+### 6. Obtener todos los Usuarios
+GET http://localhost:8080/api/user
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiIsIlJPTEVfQURNSU5JU1RSQURPUiJdLCJpYXQiOjE3NjUzMzQ2NzIsImV4cCI6MTc2NTMzODI3Mn0.CCl-JnJHElDeUDE5MX1bdU3gYj9in4-Eioe4ZsIu9rs
+###
+GET http://localhost:8080/api/user/details
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiIsIlJPTEVfQURNSU5JU1RSQURPUiJdLCJpYXQiOjE3NjUzMzQ2NzIsImV4cCI6MTc2NTMzODI3Mn0.CCl-JnJHElDeUDE5MX1bdU3gYj9in4-Eioe4ZsIu9rs
+###Roles
+GET http://localhost:8080/api/roles
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJpYXQiOjE3NjU0MDQ4NzgsImV4cCI6MTc2NTQwODQ3OH0.kBOHbevOVL-XbcB7PZRj87O232XsZFax4xIzEA8Ro3Y
+
+###Reportes de Asistencia
+GET http://localhost:8080/api/reportes/generarReporte?tipo=Anual&periodo=2025&idUsuario=1
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU1NzU0MjIsImV4cCI6MTc2NTU3OTAyMn0.uisCfxdIT51mtGtQbmpq_lzJv3-Mz7VkoV58Y4kL_78
+
+### Obtener Historial de Asistencias
+GET http://localhost:8080/asistencia/historial
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU2NTczMzgsImV4cCI6MTc2NTY2MDkzOH0.L69dqAwesHJdmpdwK6aoheqwAsoUrtqXlU8lMC-1Ro0
+### Registrar Entrada (Check-in)
+POST http://localhost:8080/asistencia/checkin
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU2NTczMzgsImV4cCI6MTc2NTY2MDkzOH0.L69dqAwesHJdmpdwK6aoheqwAsoUrtqXlU8lMC-1Ro0
+
+### Registrar Salida (Check-out) 
+POST http://localhost:8080/asistencia/checkout
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU2NTczMzgsImV4cCI6MTc2NTY2MDkzOH0.L69dqAwesHJdmpdwK6aoheqwAsoUrtqXlU8lMC-1Ro0
+
+
+### Reporte de Asistencias por Período
+GET http://localhost:8080/reportes/reporteUsuario/1?fechaInicio=2025-12-01&fechaFin=2025-12-31
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU5JU1RSQURPUiJdLCJ1c2VyX2lkIjoxLCJpYXQiOjE3NjU3NjA3MjgsImV4cCI6MTc2NTc2NDMyOH0.FC7w82bYcpVKRkJ5_7vvZG988QrMsV1fYBwq4rjvIzs
+Accept: application/json

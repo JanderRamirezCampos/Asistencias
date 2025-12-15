@@ -1,0 +1,287 @@
+/*******************************************************************************
+ * SCRIPT BASE DE DESPLIEGUE - SISTEMA DE ASISTENCIAS
+ * Carga de datos iniciales y lógica de reportes.
+ * Se utiliza SYSDATE para la inicialización de rangos de prueba.
+ *****************************************************************************/
+
+-- =================================================================
+-- 1. DDL: Tabla CALENDARIO_LABORAL
+-- =================================================================
+CREATE TABLE CALENDARIO_LABORAL (
+    FECHA_CALENDARIO DATE PRIMARY KEY,
+    ES_LABORABLE     CHAR(1) DEFAULT 'S' NOT NULL, 
+    TIPO_DIA         VARCHAR2(50),               
+    CONSTRAINT CHK_ES_LABORABLE CHECK (ES_LABORABLE IN ('S', 'N'))
+);
+/
+
+-- =================================================================
+-- 2. DML: CARGA DE DATOS INICIALES
+-- =================================================================
+
+-- Inserción de Roles
+INSERT INTO ROLES (ID, NAME) VALUES (1, 'ADMINISTRADOR');
+INSERT INTO ROLES (ID, NAME) VALUES (2, 'TRABAJADOR');
+COMMIT;
+SELECT * FROM ROLES;
+
+-- Creación de Usuario Admin
+INSERT INTO USUARIOS (
+    nombre, apellido_paterno, apellido_materno, username, password, estado, 
+    created_at, updated_at, creado_por_id
+) VALUES (
+    'Jander', 'Ramirez', 'Campos', 'admin', 'admin', 1, 
+    SYSDATE, SYSDATE, NULL
+);
+
+-- Creación de Usuario de Prueba
+INSERT INTO USUARIOS (
+    nombre, apellido_paterno, apellido_materno, username, password, estado, 
+    created_at, updated_at, creado_por_id
+) VALUES (
+    'Ever', 'Davila', 'Campos', 'user', 'user', 1, 
+    SYSDATE, SYSDATE, 1
+);
+COMMIT;
+SELECT * FROM USUARIOS;
+
+-- Asignación de Roles
+INSERT INTO USER_ROLES (ID, ROLE_ID, USER_ID) VALUES (1, 1, 1);
+INSERT INTO USER_ROLES (ID, ROLE_ID, USER_ID) VALUES (2, 2, 2);
+COMMIT;
+SELECT * FROM USER_ROLES;
+
+-- =================================================================
+-- 3. DML/PLSQL: POBLACIÓN DEL CALENDARIO LABORAL (2023-2025)
+-- =================================================================
+
+-- Generación de días base y marcado de fin de semana
+BEGIN
+    FOR f IN (
+        SELECT DATE '2023-01-01' + LEVEL - 1 AS fecha
+        FROM dual
+        CONNECT BY DATE '2023-01-01' + LEVEL - 1 <= DATE '2025-12-31'
+    ) LOOP
+        INSERT INTO CALENDARIO_LABORAL (FECHA_CALENDARIO, ES_LABORABLE, TIPO_DIA)
+        VALUES (
+            f.fecha,
+            CASE WHEN TO_CHAR(f.fecha, 'DY', 'NLS_DATE_LANGUAGE=ENGLISH') IN ('SAT','SUN') THEN 'N' ELSE 'S' END,
+            CASE
+                WHEN TO_CHAR(f.fecha, 'DY', 'NLS_DATE_LANGUAGE=ENGLISH') = 'SAT' THEN 'Fin de Semana - Sábado'
+                WHEN TO_CHAR(f.fecha, 'DY', 'NLS_DATE_LANGUAGE=ENGLISH') = 'SUN' THEN 'Fin de Semana - Domingo'
+                ELSE 'Día Laboral'
+            END
+        );
+    END LOOP;
+END;
+/
+
+-- Feriados Fijos
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Año Nuevo' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '01-01';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Día del Trabajo' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '05-01';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - San Pedro y San Pablo' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '06-29';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Independencia del Perú' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') IN ('07-28','07-29');
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Santa Rosa de Lima' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '08-30';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Combate de Angamos' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '10-08';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Todos los Santos' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '11-01';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Inmaculada Concepción' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '12-08';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Navidad' WHERE TO_CHAR(FECHA_CALENDARIO,'MM-DD') = '12-25';
+
+-- Feriados Variables (Semana Santa)
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Jueves Santo' WHERE FECHA_CALENDARIO = DATE '2023-04-06';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Viernes Santo' WHERE FECHA_CALENDARIO = DATE '2023-04-07';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Jueves Santo' WHERE FECHA_CALENDARIO = DATE '2024-03-28';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Viernes Santo' WHERE FECHA_CALENDARIO = DATE '2024-03-29';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Jueves Santo' WHERE FECHA_CALENDARIO = DATE '2025-04-17';
+UPDATE CALENDARIO_LABORAL SET ES_LABORABLE = 'N', TIPO_DIA = 'Feriado Nacional - Viernes Santo' WHERE FECHA_CALENDARIO = DATE '2025-04-18';
+COMMIT;
+
+
+-- =================================================================
+-- 4. PL/SQL: FUNCIÓN CALCULAR_HORAS_TRABAJADAS_POR_ID
+-- =================================================================
+CREATE OR REPLACE FUNCTION calcular_horas_trabajadas_por_id (
+    p_id_asistencia IN NUMBER
+)
+RETURN VARCHAR2
+IS
+    v_hora_entrada TIMESTAMP;
+    v_hora_salida  TIMESTAMP;
+    v_duracion     INTERVAL DAY TO SECOND;
+    v_horas        NUMBER;
+    v_minutos      NUMBER;
+    v_segundos     NUMBER;
+BEGIN
+    SELECT HORA_ENTRADA, HORA_SALIDA INTO v_hora_entrada, v_hora_salida
+    FROM ASISTENCIAS WHERE ID_ASISTENCIA = p_id_asistencia;
+
+    IF v_hora_entrada IS NULL OR v_hora_salida IS NULL THEN RETURN '--:--:--'; END IF;
+
+    v_duracion := v_hora_salida - v_hora_entrada;
+
+    v_horas := EXTRACT(HOUR FROM v_duracion) + (EXTRACT(DAY FROM v_duracion) * 24);
+    v_minutos := EXTRACT(MINUTE FROM v_duracion);
+    v_segundos := EXTRACT(SECOND FROM v_duracion);
+    
+    RETURN LPAD(v_horas, 2, '0') || ':' || LPAD(v_minutos, 2, '0') || ':' || LPAD(TRUNC(v_segundos), 2, '0');
+
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN RETURN '00:00:00'; 
+    WHEN OTHERS THEN RETURN 'ERROR'; 
+END;
+/
+
+
+-- =================================================================
+-- 5. PL/SQL: PROCEDIMIENTO SP_GENERAR_REPORTE_ASISTENCIA
+-- =================================================================
+CREATE OR REPLACE PROCEDURE SP_GENERAR_REPORTE_ASISTENCIA (
+    P_FECHA_INICIO  IN DATE,
+    P_FECHA_FIN     IN DATE,
+    P_ID_USUARIO    IN NUMBER,
+    P_RECORDSET     OUT SYS_REFCURSOR
+) AS 
+BEGIN
+    OPEN P_RECORDSET FOR
+        SELECT 
+            U.nombre || ' ' || U.apellido_paterno AS nombreCompleto,
+            COUNT(DISTINCT A.FECHA) AS diasTrabajados,
+            
+            -- Calculo de Horas Totales
+            NVL(TO_CHAR(TRUNC(SUM((CAST(A.HORA_SALIDA AS DATE) - CAST(A.HORA_ENTRADA AS DATE)) * 24 * 60) / 60)), '0') || 'h ' ||
+            NVL(TO_CHAR(TRUNC(MOD(SUM((CAST(A.HORA_SALIDA AS DATE) - CAST(A.HORA_ENTRADA AS DATE)) * 24 * 60), 60))), '00') || 'm' AS horasTotales,
+            
+            -- Conteo de Tardanzas
+            SUM(CASE WHEN TO_CHAR(A.HORA_ENTRADA, 'HH24:MI:SS') > '08:10:00' THEN 1 ELSE 0 END) AS tardanzas,
+            
+            0 AS ausencias, 
+            '100%' AS eficiencia
+            
+        FROM ASISTENCIAS A
+        JOIN USUARIOS U ON A.ID_USUARIO = U.ID_USUARIO
+        
+        WHERE 
+            A.FECHA BETWEEN P_FECHA_INICIO AND P_FECHA_FIN
+            AND (P_ID_USUARIO = 0 OR A.ID_USUARIO = P_ID_USUARIO)
+            
+        GROUP BY U.ID_USUARIO, U.nombre, U.apellido_paterno
+        ORDER BY U.nombre;
+END;
+/
+
+
+-- =================================================================
+-- 6. PL/SQL: PROCEDIMIENTO SP_LISTAR_ASISTENCIAS_PERIODO
+-- =================================================================
+CREATE OR REPLACE PROCEDURE SP_LISTAR_ASISTENCIAS_PERIODO (
+    p_usuario_id           IN NUMBER,
+    p_fecha_inicio         IN DATE,
+    p_fecha_fin            IN DATE,
+    p_cursor_asistencias OUT SYS_REFCURSOR
+)
+AS
+BEGIN
+    OPEN p_cursor_asistencias FOR
+        SELECT 
+            a.ID_ASISTENCIA, a.ESTADO, a.FECHA, a.HORA_ENTRADA, 
+            a.HORA_SALIDA, a.OBSERVACION, u.NOMBRE, u.APELLIDO_PATERNO
+        FROM 
+            ASISTENCIAS a
+        JOIN
+            USUARIOS u ON a.ID_USUARIO = u.ID_USUARIO
+        WHERE 
+                a.ID_USUARIO = p_usuario_id
+            AND a.FECHA BETWEEN p_fecha_inicio AND p_fecha_fin
+        ORDER BY 
+            a.FECHA, a.HORA_ENTRADA;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE_APPLICATION_ERROR(-20002, 'Error al listar asistencias. Detalle: ' || SQLERRM);
+END;
+/
+COMMIT;
+
+
+-- =================================================================
+-- 7. BLOQUES ANÓNIMOS DE PRUEBA 
+-- =================================================================
+SET SERVEROUTPUT ON;
+
+-- 7.1. PRUEBA: SP_GENERAR_REPORTE_ASISTENCIA
+DECLARE
+    V_FECHA_INICIO    DATE := TRUNC(SYSDATE, 'MM'); 
+    V_FECHA_FIN       DATE := TRUNC(SYSDATE); 
+    V_ID_USUARIO      NUMBER := 0; 
+    V_CURSOR          SYS_REFCURSOR;
+    V_NOMBRE          VARCHAR2(255);
+    V_DIAS_TRAB       NUMBER;
+    V_HORAS_TOTALES   VARCHAR2(50);
+    V_TARDANZAS       NUMBER;
+    V_AUSENCIAS       NUMBER;
+    V_EFICIENCIA      VARCHAR2(10);
+BEGIN
+    DBMS_OUTPUT.PUT_LINE('--- REPORTE CONSOLIDADO ' || TO_CHAR(V_FECHA_INICIO, 'DD/MM') || ' A ' || TO_CHAR(V_FECHA_FIN, 'DD/MM') || ' ---');
+    
+    SP_GENERAR_REPORTE_ASISTENCIA(V_FECHA_INICIO, V_FECHA_FIN, V_ID_USUARIO, V_CURSOR);
+
+    DBMS_OUTPUT.PUT_LINE('-------------------------------------------------------------------------------------');
+    DBMS_OUTPUT.PUT_LINE(RPAD('NOMBRE', 30) || RPAD('DIAS', 10) || RPAD('HORAS', 15) || RPAD('TARD.', 10) || RPAD('AUS.', 10) || 'EFIC.');
+    DBMS_OUTPUT.PUT_LINE('-------------------------------------------------------------------------------------');
+    
+    LOOP
+        FETCH V_CURSOR INTO V_NOMBRE, V_DIAS_TRAB, V_HORAS_TOTALES, V_TARDANZAS, V_AUSENCIAS, V_EFICIENCIA;
+        EXIT WHEN V_CURSOR%NOTFOUND;
+        
+        DBMS_OUTPUT.PUT_LINE(
+            RPAD(V_NOMBRE, 30) || RPAD(TO_CHAR(V_DIAS_TRAB), 10) || RPAD(V_HORAS_TOTALES, 15) || 
+            RPAD(TO_CHAR(V_TARDANZAS), 10) || RPAD(TO_CHAR(V_AUSENCIAS), 10) || V_EFICIENCIA
+        );
+    END LOOP;
+    
+    CLOSE V_CURSOR;
+EXCEPTION
+    WHEN OTHERS THEN
+        DBMS_OUTPUT.PUT_LINE('*** ERROR: ' || SQLERRM);
+        IF V_CURSOR%ISOPEN THEN CLOSE V_CURSOR; END IF;
+END;
+/
+
+
+-- 7.2. PRUEBA: CALCULAR_HORAS_TRABAJADAS_POR_ID
+DECLARE
+    v_id_asistencia NUMBER := 107; -- Reemplazar con ID de prueba
+    v_total_horas VARCHAR2(10);
+BEGIN
+    v_total_horas := calcular_horas_trabajadas_por_id(p_id_asistencia => v_id_asistencia);
+    DBMS_OUTPUT.PUT_LINE('Horas Trabajadas (ID ' || v_id_asistencia || '): ' || v_total_horas);
+EXCEPTION
+    WHEN OTHERS THEN
+        DBMS_OUTPUT.PUT_LINE('ERROR: ' || SQLERRM);
+END;
+/
+
+
+-- 7.3. PRUEBA: SP_LISTAR_ASISTENCIAS_PERIODO
+DECLARE
+    V_USUARIO_ID         NUMBER := 1;               
+    V_FECHA_INICIO       DATE := TRUNC(SYSDATE, 'MM'); 
+    V_FECHA_FIN          DATE := TRUNC(SYSDATE); 
+    V_ASISTENCIAS_CURSOR SYS_REFCURSOR;
+    V_ID_ASISTENCIA      ASISTENCIAS.ID_ASISTENCIA%TYPE;
+    V_ESTADO             ASISTENCIAS.ESTADO%TYPE;
+    V_FECHA              ASISTENCIAS.FECHA%TYPE;
+    V_HORA_ENTRADA       ASISTENCIAS.HORA_ENTRADA%TYPE;
+    V_HORA_SALIDA        ASISTENCIAS.HORA_SALIDA%TYPE;
+    V_OBSERVACION        ASISTENCIAS.OBSERVACION%TYPE;
+    V_NOMBRE_USUARIO     USUARIOS.NOMBRE%TYPE;      
+    V_APELLIDO_PATERNO   USUARIOS.APELLIDO_PATERNO%TYPE;
+BEGIN
+    SP_LISTAR_ASISTENCIAS_PERIODO(V_USUARIO_ID, V_FECHA_INICIO, V_FECHA_FIN, V_ASISTENCIAS_CURSOR);
+    
+    DBMS_OUTPUT.PUT_LINE('--- ASISTENCIAS DE USUARIO ' || V_USUARIO_ID || ' EN PERIODO ' || TO_CHAR(V_FECHA_INICIO, 'DD/MM') || ' - ' || TO_CHAR(V_FECHA_FIN, 'DD/MM') || ' ---');
+    
+    LOOP
+        FETCH V_ASISTENCIAS_CURSOR INTO 
+            V_ID_ASISTENCIA, V_ESTADO, V_FECHA, V_HORA_ENTRADA, 
+            V_HORA_SALIDA, V_OBSERVACION
